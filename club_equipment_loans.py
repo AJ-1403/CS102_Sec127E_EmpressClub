@@ -1,5 +1,3 @@
-""" วิธีรันcode   python club_equipment_loans.py """
-
 import csv
 import os
 import unicodedata
@@ -27,17 +25,25 @@ STATUS_RETURNED = "Returned"
 
 
 def load_csv(filename, fieldnames):
+    
     try:
         with open(filename, "r", encoding="utf-8-sig", newline="") as file:
             reader = csv.DictReader(file)
-            if reader.fieldnames is None:          # ไฟล์ว่างเปล่า ไม่มีหัวคอลัมน์
+            if reader.fieldnames is None:          
                 save_csv(filename, fieldnames, [])
                 return []
             missing = [name for name in fieldnames if name not in reader.fieldnames]
             if missing:
                 print(f"[คำเตือน] ไฟล์ {os.path.basename(filename)} ไม่มีคอลัมน์: "
                       f"{', '.join(missing)} ข้อมูลอาจไม่ครบ")
-            return list(reader)
+            rows = list(reader)
+        extra = [name for name in reader.fieldnames if name not in fieldnames]
+        if extra:
+            
+            print(f"[คำเตือน] ไฟล์ {os.path.basename(filename)} มีคอลัมน์ที่โปรแกรมไม่ใช้: "
+                  f"{', '.join(str(name) for name in extra)}")
+            backup_file(filename)
+        return rows
     except FileNotFoundError:
         print(f"[แจ้งเตือน] ไม่พบไฟล์ {os.path.basename(filename)} "
               "ระบบสร้างไฟล์ใหม่ให้แล้ว")
@@ -49,70 +55,173 @@ def load_csv(filename, fieldnames):
 
 
 def save_csv(filename, fieldnames, rows):
+    
+    temp_name = filename + ".tmp"
     try:
-        with open(filename, "w", encoding="utf-8-sig", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=fieldnames)
+        with open(temp_name, "w", encoding="utf-8-sig", newline="") as file:
+            
+            writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
+        os.replace(temp_name, filename)
         return True
-    except OSError as error:
+    except (OSError, csv.Error, ValueError) as error:
+        
         print(f"[ข้อผิดพลาด] บันทึกไฟล์ {os.path.basename(filename)} ไม่สำเร็จ: {error}")
+        try:
+            os.remove(temp_name)
+        except OSError:
+            pass
         return False
 
 
+def read_file_bytes(filename):
+    
+    try:
+        with open(filename, "rb") as file:
+            return file.read()
+    except OSError:
+        return None
+
+
+def write_file_bytes(filename, data):
+    
+    temp_name = filename + ".tmp"
+    try:
+        with open(temp_name, "wb") as file:
+            file.write(data)
+        os.replace(temp_name, filename)
+        return True
+    except OSError as error:
+        print(f"[ข้อผิดพลาด] เขียนไฟล์ {os.path.basename(filename)} ไม่สำเร็จ: {error}")
+        try:
+            os.remove(temp_name)
+        except OSError:
+            pass
+        return False
+
+
+def backup_file(filename):
+    
+    data = read_file_bytes(filename)
+    if data is None:
+        return None
+    name, extension = os.path.splitext(filename)
+    backup_name = f"{name}_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}{extension}"
+    if write_file_bytes(backup_name, data):
+        print(f"[แจ้งเตือน] สำรองไฟล์เดิมไว้ที่ {os.path.basename(backup_name)}")
+        return backup_name
+    return None
+
+
 def load_equipment():
+    
     equipment_list = []
+    seen_ids = set()
+    skipped = 0
     for row in load_csv(EQUIPMENT_FILE, EQUIPMENT_FIELDS):
         try:
+            if None in row:                      
+                raise ValueError("จำนวนค่าเกินคอลัมน์")
             total = int(row["total_qty"])
             available = int(row["available_qty"])
-            if not row["equipment_id"].strip() or total < 0 or not 0 <= available <= total:
+            equipment_id = row["equipment_id"].strip().upper()
+            if not equipment_id or total < 0 or not 0 <= available <= total:
                 raise ValueError("ค่าไม่อยู่ในช่วงที่ถูกต้อง")
+            if equipment_id in seen_ids:
+                raise ValueError("รหัสอุปกรณ์ซ้ำ")
         except (ValueError, KeyError, TypeError, AttributeError):
             print(f"[คำเตือน] ข้ามข้อมูลอุปกรณ์ที่ไม่ถูกต้อง: {row}")
+            skipped += 1
             continue
+        seen_ids.add(equipment_id)
         equipment_list.append({
-            "equipment_id": row["equipment_id"].strip().upper(),
+            "equipment_id": equipment_id,
             "name": (row.get("name") or "").strip(),
             "category": (row.get("category") or "").strip(),
             "total_qty": total,
             "available_qty": available,
             "status": get_equipment_status(total, available),
         })
+    if skipped:
+        backup_file(EQUIPMENT_FILE)
     return equipment_list
 
 
 def load_records():
+    
     records = []
+    seen_ids = set()
+    skipped = 0
     for row in load_csv(RECORDS_FILE, RECORD_FIELDS):
         try:
+            if None in row:                        
+                raise ValueError("จำนวนค่าเกินคอลัมน์")
             row["quantity"] = int(row["quantity"])
             row["returned_qty"] = int(row["returned_qty"])
-            if not row["borrow_id"].strip() or not 0 <= row["returned_qty"] <= row["quantity"]:
+            borrow_id = row["borrow_id"].strip().upper()
+            if not borrow_id or row["quantity"] < 1 or not 0 <= row["returned_qty"] <= row["quantity"]:
                 raise ValueError("ค่าไม่อยู่ในช่วงที่ถูกต้อง")
+            if borrow_id in seen_ids:
+                raise ValueError("Borrow ID ซ้ำ")
         except (ValueError, KeyError, TypeError, AttributeError):
             print(f"[คำเตือน] ข้ามรายการยืมที่ไม่ถูกต้อง: {row}")
+            skipped += 1
             continue
-        row["borrow_id"] = row["borrow_id"].strip().upper()
-        for field in RECORD_FIELDS:            # คอลัมน์ที่หายให้เป็นค่าว่าง
+        seen_ids.add(borrow_id)
+        row["borrow_id"] = borrow_id
+        for field in RECORD_FIELDS:            
             if row.get(field) is None:
                 row[field] = ""
+        row["status"] = get_record_status(row["quantity"], row["returned_qty"])
         records.append(row)
+    if skipped:
+        backup_file(RECORDS_FILE)
     return records
 
 
 def save_all(equipment_list, records):
-    saved_equipment = save_csv(EQUIPMENT_FILE, EQUIPMENT_FIELDS, equipment_list)
-    saved_records = save_csv(RECORDS_FILE, RECORD_FIELDS, records)
-    return saved_equipment and saved_records
+    old_equipment = read_file_bytes(EQUIPMENT_FILE)
+    if not save_csv(EQUIPMENT_FILE, EQUIPMENT_FIELDS, equipment_list):
+        return False
+    if not save_csv(RECORDS_FILE, RECORD_FIELDS, records):
+        if old_equipment is not None:
+            write_file_bytes(EQUIPMENT_FILE, old_equipment)
+        return False
+    return True
+
+
+def take_snapshot(equipment_list, records):
+    return [dict(item) for item in equipment_list], [dict(record) for record in records]
+
+
+def save_or_rollback(equipment_list, records, snapshot):
+    if save_all(equipment_list, records):
+        return True
+    equipment_list[:] = snapshot[0]
+    records[:] = snapshot[1]
+    print("  ! บันทึกไฟล์ไม่สำเร็จ จึงยกเลิกรายการนี้ ข้อมูลยังเหมือนก่อนทำรายการ")
+    return False
 
 
 def input_text(prompt, allow_blank=False):
+
     while True:
         text = input(prompt).strip()
-        if text or allow_blank:
+        if text and text[0] in "=+-@":
+            print("  ! ห้ามขึ้นต้นด้วย = + - หรือ @ (Excel อาจตีความเป็นสูตร)")
+        elif text or allow_blank:
             return text
-        print("  ! ห้ามเว้นว่าง กรุณากรอกข้อมูล")
+        else:
+            print("  ! ห้ามเว้นว่าง กรุณากรอกข้อมูล")
+
+
+def input_contact(prompt):
+    while True:
+        text = input_text(prompt).replace("-", "").replace(" ", "")
+        if text.isascii() and text.isdigit() and 9 <= len(text) <= 10:
+            return text
+        print("  ! กรุณากรอกตัวเลข 9-10 หลัก เช่น 6500000001 หรือ 0812345678")
 
 
 def input_int(prompt, min_value, max_value=None, allow_blank=False):
@@ -143,13 +252,20 @@ def confirm(prompt):
         print("  ! กรุณาตอบ y หรือ n")
 
 
-
 def get_equipment_status(total_qty, available_qty):
     if available_qty == 0:
         return STATUS_OUT
     if available_qty < total_qty:
         return STATUS_PARTIAL
     return STATUS_AVAILABLE
+
+
+def get_record_status(quantity, returned_qty):
+    if returned_qty == quantity:
+        return STATUS_RETURNED
+    if returned_qty == 0:
+        return STATUS_BORROWED
+    return STATUS_PARTIAL_RETURN
 
 
 def find_by_id(items, key, item_id):
@@ -171,7 +287,7 @@ def generate_id(items, key, prefix, digits):
 
 def fit(text, width):
     text = str(text)
-    width -= 1                                 
+    width -= 1                                   
     result = ""
     used = 0
     for char in text:
@@ -184,6 +300,7 @@ def fit(text, width):
 
 
 def show_equipment_table(equipment_list):
+
     if not equipment_list:
         print("  (ไม่มีข้อมูลอุปกรณ์)")
         return
@@ -200,6 +317,7 @@ def show_equipment_table(equipment_list):
 
 
 def show_records_table(records):
+    
     if not records:
         print("  (ไม่มีรายการ)")
         return
@@ -219,10 +337,12 @@ def show_records_table(records):
 
 
 def now_text():
+    
     return datetime.now().strftime(DATETIME_FORMAT)
 
 
 def add_equipment(equipment_list, records):
+    
     print("\n--- เพิ่มอุปกรณ์ใหม่ ---")
     name = input_text("ชื่ออุปกรณ์: ")
     for item in equipment_list:
@@ -233,8 +353,9 @@ def add_equipment(equipment_list, records):
     category = input_text("หมวดหมู่: ")
     total = input_int("จำนวนทั้งหมด: ", 1)
 
+    snapshot = take_snapshot(equipment_list, records)
     new_item = {
-        "equipment_id": generate_id(equipment_list, "equipment_id", "EQ", 3),
+        "equipment_id": generate_id(equipment_list + records, "equipment_id", "EQ", 3),
         "name": name,
         "category": category,
         "total_qty": total,
@@ -242,7 +363,7 @@ def add_equipment(equipment_list, records):
         "status": get_equipment_status(total, total),
     }
     equipment_list.append(new_item)
-    if save_all(equipment_list, records):
+    if save_or_rollback(equipment_list, records, snapshot):
         print(f"เพิ่มอุปกรณ์สำเร็จ รหัส {new_item['equipment_id']}")
 
 
@@ -281,6 +402,8 @@ def edit_equipment(equipment_list, records):
                 print(f"  ! ชื่อนี้ซ้ำกับอุปกรณ์รหัส {other['equipment_id']} "
                       "ยกเลิกการแก้ไข")
                 return
+    snapshot = take_snapshot(equipment_list, records)
+    if name:
         item["name"] = name
     if category:
         item["category"] = category
@@ -289,12 +412,13 @@ def edit_equipment(equipment_list, records):
         item["available_qty"] = total - borrowed
     item["status"] = get_equipment_status(item["total_qty"], item["available_qty"])
 
-    if save_all(equipment_list, records):
+    if save_or_rollback(equipment_list, records, snapshot):
         print("แก้ไขข้อมูลสำเร็จ")
         show_equipment_table([item])
 
 
 def delete_equipment(equipment_list, records):
+    """ลบอุปกรณ์ ทำได้เฉพาะเมื่อไม่มีชิ้นใดถูกยืมค้างอยู่ และต้องยืนยันก่อน"""
     print("\n--- ลบอุปกรณ์ ---")
     item = find_by_id(equipment_list, "equipment_id", input_text("รหัสอุปกรณ์: "))
     if item is None:
@@ -306,20 +430,23 @@ def delete_equipment(equipment_list, records):
         return
     show_equipment_table([item])
     if confirm("ยืนยันการลบอุปกรณ์นี้"):
+        snapshot = take_snapshot(equipment_list, records)
         equipment_list.remove(item)
-        if save_all(equipment_list, records):
+        if save_or_rollback(equipment_list, records, snapshot):
             print("ลบอุปกรณ์สำเร็จ (ประวัติการยืมเดิมยังเก็บไว้)")
     else:
         print("ยกเลิกการลบ")
 
 
 def show_stock_summary(equipment_list):
+    """แสดงจำนวนอุปกรณ์ทั้งหมด จำนวนคงเหลือ และจำนวนที่ถูกยืมของแต่ละรายการ"""
     print("\n--- ตรวจสอบจำนวนอุปกรณ์ ---")
     show_equipment_table(equipment_list)
     total = sum(item["total_qty"] for item in equipment_list)
     available = sum(item["available_qty"] for item in equipment_list)
     print(f"รวมทั้งหมด {total} ชิ้น | คงเหลือ {available} ชิ้น | "
           f"ถูกยืม {total - available} ชิ้น")
+
 
 
 def borrow_equipment(equipment_list, records):
@@ -340,10 +467,11 @@ def borrow_equipment(equipment_list, records):
         return
 
     borrower_name = input_text("ชื่อผู้ยืม: ")
-    borrower_contact = input_text("รหัสนักศึกษาหรือเบอร์โทรผู้ยืม: ")
+    borrower_contact = input_contact("รหัสนักศึกษาหรือเบอร์โทรผู้ยืม: ")
     quantity = input_int(f"จำนวนที่ต้องการยืม (คงเหลือ {item['available_qty']}): ",
                          1, item["available_qty"])
 
+    snapshot = take_snapshot(equipment_list, records)
     record = {
         "borrow_id": generate_id(records, "borrow_id", "BR", 4),
         "borrower_name": borrower_name,
@@ -360,7 +488,7 @@ def borrow_equipment(equipment_list, records):
     item["status"] = get_equipment_status(item["total_qty"], item["available_qty"])
     records.append(record)
 
-    if save_all(equipment_list, records):
+    if save_or_rollback(equipment_list, records, snapshot):
         print(f"บันทึกการยืมสำเร็จ Borrow ID: {record['borrow_id']} "
               f"เวลา {record['borrow_datetime']}")
 
@@ -380,6 +508,7 @@ def return_equipment(equipment_list, records):
     remaining = record["quantity"] - record["returned_qty"]
     return_qty = input_int(f"จำนวนที่คืน (ค้างคืน {remaining}): ", 1, remaining)
 
+    snapshot = take_snapshot(equipment_list, records)
     record["returned_qty"] += return_qty
     record["return_datetime"] = now_text()
     if record["returned_qty"] == record["quantity"]:
@@ -394,10 +523,9 @@ def return_equipment(equipment_list, records):
     else:
         print("  ! ไม่พบอุปกรณ์นี้ในคลังแล้ว (อาจถูกลบ) จึงบันทึกเฉพาะประวัติการคืน")
 
-    if save_all(equipment_list, records):
+    if save_or_rollback(equipment_list, records, snapshot):
         print(f"บันทึกการคืนสำเร็จ สถานะ: {record['status']} "
               f"(คืนแล้ว {record['returned_qty']}/{record['quantity']})")
-
 
 
 def search_records(records):
@@ -471,6 +599,7 @@ def equipment_menu(equipment_list, records):
 
 
 def records_menu(records):
+
     while True:
         print("\n----- ประวัติการยืม-คืน -----")
         print("1. แสดงประวัติทั้งหมด")
@@ -530,5 +659,4 @@ if __name__ == "__main__":
     try:
         main()
     except (KeyboardInterrupt, EOFError):
-        
         print("\nออกจากโปรแกรม (ข้อมูลที่บันทึกแล้วไม่สูญหาย)")
