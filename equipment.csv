@@ -1,0 +1,7 @@
+﻿equipment_id,name,category,total_qty,available_qty,status
+EQ001,Badminton Racket,Sports,10,1,Partially Borrowed
+EQ002,Football,Sports,5,5,Available
+EQ003,Portable Speaker,Audio,2,1,Partially Borrowed
+EQ004,Wireless Microphone,Audio,4,4,Available
+EQ005,Camping Tent,Outdoor,3,3,Available
+EQ006,Extension Cord,Electrical,6,6,Available
