@@ -1,0 +1,9 @@
+equipment_id,name,category,total_qty,available_qty
+EQ001,Badminton Racket,Sports,10,9
+EQ002,Football,Sports,5,5
+EQ003,Portable Speaker,Audio,2,2
+EQ004,Wireless Microphone,Audio,4,4
+EQ005,Camping Tent,Outdoor,3,3
+EQ006,Extension Cord,Electrical,6,6
+EQ007,game,game,20,20
+EQ008,gam,game,50,50
