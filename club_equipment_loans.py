@@ -8,7 +8,6 @@ RECORDS_FILE = "borrow_records.csv"
 
 
 def load_equipment():
-    """อ่านข้อมูลอุปกรณ์จากไฟล์ แล้วคืนค่าเป็น list"""
     equipment_list = []
     try:
         with open(EQUIPMENT_FILE, "r", encoding="utf-8") as file:
