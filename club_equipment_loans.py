@@ -1,6 +1,8 @@
 # Club Equipment Loans  โปรแกรมจัดการยืม-คืนอุปกรณ์ชมรมนักศึกษา
 # CS102 Mini Project
-
+#วิธีรันโค้ด
+#cd CS102_Sec127E_EmpressClub
+#python club_equipment_loans.py
 from datetime import datetime
 
 EQUIPMENT_FILE = "equipment.csv"
