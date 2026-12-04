@@ -1,4 +1,4 @@
-# Club Equipment Loans - โปรแกรมจัดการยืม-คืนอุปกรณ์ชมรมนักศึกษา
+# Club Equipment Loans  โปรแกรมจัดการยืม-คืนอุปกรณ์ชมรมนักศึกษา
 # CS102 Mini Project
 
 from datetime import datetime
@@ -6,13 +6,6 @@ from datetime import datetime
 EQUIPMENT_FILE = "equipment.csv"
 RECORDS_FILE = "borrow_records.csv"
 
-# โครงสร้างข้อมูล (list ซ้อน list)
-# อุปกรณ์ 1 ชิ้น   = [equipment_id, name, category, total_qty, available_qty]
-# รายการยืม 1 รายการ = [borrow_id, borrower_name, contact, equipment_id,
-#                      quantity, returned_qty, borrow_date, return_date, status]
-
-
-# ---------- ส่วนอ่าน/บันทึกไฟล์ ----------
 
 def load_equipment():
     """อ่านข้อมูลอุปกรณ์จากไฟล์ แล้วคืนค่าเป็น list"""
@@ -24,10 +17,10 @@ def load_equipment():
         print(f"ไม่พบไฟล์ {EQUIPMENT_FILE} จะเริ่มต้นด้วยข้อมูลว่าง")
         return equipment_list
 
-    for line in lines[1:]:                      # ข้ามบรรทัดแรก (หัวตาราง)
+    for line in lines[1:]:                      
         data = line.strip().split(",")
         if len(data) != 5:
-            continue                            # ข้ามบรรทัดว่างหรือจำนวนคอลัมน์ไม่ครบ
+            continue                            
         try:
             total = int(data[3])
             available = int(data[4])
@@ -39,7 +32,6 @@ def load_equipment():
 
 
 def save_equipment(equipment_list):
-    """บันทึกข้อมูลอุปกรณ์ทั้งหมดลงไฟล์"""
     with open(EQUIPMENT_FILE, "w", encoding="utf-8") as file:
         file.write("equipment_id,name,category,total_qty,available_qty\n")
         for item in equipment_list:
@@ -47,7 +39,6 @@ def save_equipment(equipment_list):
 
 
 def load_records():
-    """อ่านประวัติการยืม-คืนจากไฟล์ แล้วคืนค่าเป็น list"""
     records = []
     try:
         with open(RECORDS_FILE, "r", encoding="utf-8") as file:
@@ -61,8 +52,8 @@ def load_records():
         if len(data) != 9:
             continue
         try:
-            data[4] = int(data[4])              # จำนวนที่ยืม
-            data[5] = int(data[5])              # จำนวนที่คืนแล้ว
+            data[4] = int(data[4])              
+            data[5] = int(data[5])              
         except ValueError:
             print(f"ข้ามข้อมูลที่ผิดรูปแบบ: {line.strip()}")
             continue
@@ -71,7 +62,6 @@ def load_records():
 
 
 def save_records(records):
-    """บันทึกประวัติการยืม-คืนทั้งหมดลงไฟล์"""
     with open(RECORDS_FILE, "w", encoding="utf-8") as file:
         file.write("borrow_id,borrower_name,contact,equipment_id,"
                    "quantity,returned_qty,borrow_date,return_date,status\n")
@@ -79,10 +69,8 @@ def save_records(records):
             file.write(f"{r[0]},{r[1]},{r[2]},{r[3]},{r[4]},{r[5]},{r[6]},{r[7]},{r[8]}\n")
 
 
-# ---------- ส่วนรับและตรวจสอบข้อมูล ----------
 
 def input_text(prompt):
-    """รับข้อความที่ไม่ว่าง และไม่มีเครื่องหมาย , (เพราะจะทำให้ไฟล์ CSV เพี้ยน)"""
     while True:
         text = input(prompt).strip()
         if text == "":
@@ -94,7 +82,6 @@ def input_text(prompt):
 
 
 def input_number(prompt, min_value, max_value):
-    """รับตัวเลขจำนวนเต็มที่อยู่ระหว่าง min_value ถึง max_value"""
     while True:
         try:
             number = int(input(prompt))
@@ -107,10 +94,8 @@ def input_number(prompt, min_value, max_value):
             return number
 
 
-# ---------- ฟังก์ชันช่วย ----------
 
 def find_equipment(equipment_list, equipment_id):
-    """ค้นหาอุปกรณ์จากรหัส ถ้าไม่พบคืนค่า None"""
     for item in equipment_list:
         if item[0] == equipment_id.upper():
             return item
@@ -118,8 +103,6 @@ def find_equipment(equipment_list, equipment_id):
 
 
 def next_id(items, prefix, index):
-    """สร้างรหัสใหม่ต่อจากเลขที่มากที่สุด เช่น EQ006 -> EQ007
-    index คือตำแหน่งของรหัสใน list แต่ละแถว"""
     biggest = 0
     for item in items:
         number = item[index][len(prefix):]
@@ -129,7 +112,6 @@ def next_id(items, prefix, index):
 
 
 def get_status(item):
-    """คืนค่าสถานะของอุปกรณ์จากจำนวนคงเหลือ"""
     if item[4] == 0:
         return "Out of Stock"
     elif item[4] < item[3]:
@@ -138,10 +120,7 @@ def get_status(item):
         return "Available"
 
 
-# ---------- ส่วนแสดงผล ----------
-
 def show_equipment(equipment_list):
-    """แสดงตารางอุปกรณ์"""
     if len(equipment_list) == 0:
         print("  (ไม่มีข้อมูลอุปกรณ์)")
         return
@@ -154,7 +133,6 @@ def show_equipment(equipment_list):
 
 
 def show_records(records, only_not_returned):
-    """แสดงประวัติการยืม ถ้า only_not_returned เป็น True จะแสดงเฉพาะรายการที่ยังไม่คืน"""
     print("-" * 100)
     print(f"{'ID':<7}{'Borrower':<18}{'Equip':<7}{'Qty':>4}{'Back':>5}  "
           f"{'Borrow date':<17}{'Last return':<17}Status")
@@ -169,10 +147,8 @@ def show_records(records, only_not_returned):
     print(f"ทั้งหมด {count} รายการ")
 
 
-# ---------- ฟังก์ชันหลักของระบบ ----------
 
 def add_equipment(equipment_list, records):
-    """เพิ่มอุปกรณ์ใหม่ แล้วบันทึกลงไฟล์"""
     print("\n--- เพิ่มอุปกรณ์ใหม่ ---")
     name = input_text("ชื่ออุปกรณ์: ")
     for item in equipment_list:
@@ -182,7 +158,6 @@ def add_equipment(equipment_list, records):
     category = input_text("หมวดหมู่: ")
     total = input_number("จำนวนทั้งหมด: ", 1, 1000)
 
-    # ดูรหัสจากประวัติการยืมด้วย เพื่อไม่ให้รหัสซ้ำกับอุปกรณ์ที่เคยถูกลบไปแล้ว
     new_id = max(next_id(equipment_list, "EQ", 0), next_id(records, "EQ", 3))
     new_item = [new_id, name, category, total, total]
     equipment_list.append(new_item)
@@ -191,7 +166,6 @@ def add_equipment(equipment_list, records):
 
 
 def search_equipment(equipment_list):
-    """ค้นหาอุปกรณ์จากรหัส ชื่อ หรือหมวดหมู่"""
     print("\n--- ค้นหาอุปกรณ์ ---")
     keyword = input_text("พิมพ์รหัส ชื่อ หรือหมวดหมู่: ").lower()
     results = []
@@ -203,7 +177,6 @@ def search_equipment(equipment_list):
 
 
 def delete_equipment(equipment_list):
-    """ลบอุปกรณ์ ทำได้เมื่อไม่มีชิ้นไหนถูกยืมอยู่ และต้องยืนยันก่อนลบ"""
     print("\n--- ลบอุปกรณ์ ---")
     if len(equipment_list) == 0:
         print("  (ไม่มีข้อมูลอุปกรณ์)")
@@ -233,7 +206,6 @@ def delete_equipment(equipment_list):
 
 
 def borrow_equipment(equipment_list, records):
-    """บันทึกการยืมอุปกรณ์ ลดจำนวนคงเหลือ และบันทึกลงไฟล์"""
     print("\n--- ยืมอุปกรณ์ ---")
     show_equipment(equipment_list)
     item = find_equipment(equipment_list, input_text("รหัสอุปกรณ์ที่ต้องการยืม: "))
@@ -263,7 +235,6 @@ def borrow_equipment(equipment_list, records):
 
 
 def return_equipment(equipment_list, records):
-    """บันทึกการคืนอุปกรณ์ เพิ่มจำนวนคงเหลือ และบันทึกลงไฟล์"""
     print("\n--- คืนอุปกรณ์ ---")
     has_unreturned = False
     for r in records:
@@ -314,7 +285,6 @@ def return_equipment(equipment_list, records):
 
 
 def show_summary(equipment_list, records):
-    """สรุปจำนวนอุปกรณ์และจำนวนรายการยืม"""
     total = 0
     available = 0
     for item in equipment_list:
@@ -323,7 +293,7 @@ def show_summary(equipment_list, records):
 
     not_returned = 0
     for r in records:
-        if r[8] != "Returned":                  # รวมรายการที่คืนยังไม่ครบด้วย
+        if r[8] != "Returned":                
             not_returned += 1
 
     print("\n========== สรุปข้อมูล ==========")
