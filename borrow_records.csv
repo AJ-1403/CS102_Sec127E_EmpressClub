@@ -1,5 +1,5 @@
 borrow_id,borrower_name,contact,equipment_id,quantity,returned_qty,borrow_date,return_date,status
 BR001,Somchai Jaidee,6500000001,EQ001,2,1,2026-12-03 00:48,2026-12-03 01:27,Partially Returned
 BR002,Suda Rakdee,6500000002,EQ004,2,2,2026-12-03 00:48,2026-12-03 00:50,Returned
-BR003,Mana Deejai,0812345678,EQ003,1,0,2026-12-03 00:49,-,Borrowed
+BR003,Mana Deejai,0812345678,EQ003,1,1,2026-12-03 00:49,2026-12-04 17:36,Returned
 BR004,sl,1234567890,EQ007,10,10,2026-12-04 17:04,2026-12-04 17:06,Returned

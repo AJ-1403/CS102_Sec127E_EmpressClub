@@ -205,6 +205,10 @@ def search_equipment(equipment_list):
 def delete_equipment(equipment_list):
     """ลบอุปกรณ์ ทำได้เมื่อไม่มีชิ้นไหนถูกยืมอยู่ และต้องยืนยันก่อนลบ"""
     print("\n--- ลบอุปกรณ์ ---")
+    if len(equipment_list) == 0:
+        print("  (ไม่มีข้อมูลอุปกรณ์)")
+        return
+    show_equipment(equipment_list)
     item = find_equipment(equipment_list, input_text("รหัสอุปกรณ์ที่ต้องการลบ: "))
     if item is None:
         print("  ! ไม่พบรหัสอุปกรณ์นี้")
@@ -219,7 +223,7 @@ def delete_equipment(equipment_list):
         if answer == "y":
             equipment_list.remove(item)
             save_equipment(equipment_list)
-            print("ลบอุปกรณ์สำเร็จ (ประวัติการยืมเดิมยังเก็บไว้)")
+            print("ลบอุปกรณ์สำเร็จ ")
             return
         elif answer == "n":
             print("ยกเลิกการลบ")
@@ -261,7 +265,16 @@ def borrow_equipment(equipment_list, records):
 def return_equipment(equipment_list, records):
     """บันทึกการคืนอุปกรณ์ เพิ่มจำนวนคงเหลือ และบันทึกลงไฟล์"""
     print("\n--- คืนอุปกรณ์ ---")
-    borrow_id = input_text("Borrow ID: ").upper()
+    has_unreturned = False
+    for r in records:
+        if r[8] != "Returned":
+            has_unreturned = True
+    if not has_unreturned:
+        print("  ไม่มีรายการที่ต้องคืน")
+        return
+    print("รายการที่ยังคืนไม่ครบ:")
+    show_records(records, True)
+    borrow_id = input_text("Borrow ID ที่ต้องการคืน: ").upper()
 
     record = None
     for r in records:
@@ -275,7 +288,14 @@ def return_equipment(equipment_list, records):
         return
 
     remaining = record[4] - record[5]           # จำนวนที่ยังค้างคืน
-    print(f"{record[1]} ยืม {record[3]} ไป {record[4]} ชิ้น คืนแล้ว {record[5]} ชิ้น")
+    equipment_name = "(อุปกรณ์ถูกลบแล้ว)"
+    item = find_equipment(equipment_list, record[3])
+    if item is not None:
+        equipment_name = item[1]
+    print(f"\nผู้ยืม    : {record[1]} (ติดต่อ {record[2]})")
+    print(f"อุปกรณ์   : {record[3]} {equipment_name}")
+    print(f"วันที่ยืม  : {record[6]}")
+    print(f"ยืม {record[4]} ชิ้น | คืนแล้ว {record[5]} ชิ้น | ค้างคืน {remaining} ชิ้น")
     return_qty = input_number(f"จำนวนที่คืนครั้งนี้ (ค้างคืน {remaining}): ", 1, remaining)
 
     record[5] = record[5] + return_qty
@@ -285,7 +305,6 @@ def return_equipment(equipment_list, records):
     else:
         record[8] = "Partially Returned"
 
-    item = find_equipment(equipment_list, record[3])
     if item is not None:
         item[4] = item[4] + return_qty
 
